@@ -1,36 +1,104 @@
 <!doctype html>
 <html lang="it">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Prompt di prova · Work Prompt</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C/HIzfC4wdsSg/VRc3RqkaiMQC7CHTMF4/OWjKA+6oM='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Work Prompt · Prova</title>
 <style>
 :root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
-main { max-width: 36rem; margin: 12vh auto 0; padding: 0 1rem; }
+main { max-width: 36rem; margin: min(12vh, 6rem) auto 0; padding: 0 1.25rem; }
+h1 { margin-bottom: 1.25rem; }
+label { display: block; font-weight: 600; margin-bottom: .4rem; }
+input, button { font: inherit; padding: .45rem .7rem; }
+input { width: min(100%, 20rem); box-sizing: border-box; margin: 0 .35rem .5rem 0; }
+button { cursor: pointer; }
+button + button { margin-left: .4rem; }
 pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-button { font: inherit; padding: .4rem .8rem; cursor: pointer; }
 </style>
+</head>
+<body>
 <main>
-  <h1>Prompt di prova</h1>
-  <pre><code id="prompt">Rispondi con la frase «Work Prompt funziona».
-</code></pre>
-  <button id="copy" hidden>Copia prompt</button>
+  <h1>Work Prompt</h1>
+  <form id="unlock-form">
+    <label for="password">Password della prova</label>
+    <input id="password" type="password" autocomplete="off" required maxlength="256">
+    <button id="unlock" type="submit">Sblocca</button>
+  </form>
+  <section id="detail" hidden>
+    <h2 id="prompt-title" tabindex="-1"></h2>
+    <pre><code id="prompt"></code></pre>
+    <button id="copy" type="button">Copia prompt</button>
+    <button id="lock" type="button">Blocca</button>
+  </section>
   <p id="status" role="status"></p>
 </main>
-<script>
-const promptText = document.querySelector('#prompt');
-const copy = document.querySelector('#copy');
-const status = document.querySelector('#status');
-if (navigator.clipboard) {
-  copy.hidden = false;
-  copy.addEventListener('click', async () => {
+<script>(() => {
+  const form = document.getElementById('unlock-form');
+  const password = document.getElementById('password');
+  const unlock = document.getElementById('unlock');
+  const detail = document.getElementById('detail');
+  const title = document.getElementById('prompt-title');
+  const prompt = document.getElementById('prompt');
+  const status = document.getElementById('status');
+  const payload = {"version":1,"iterations":100000,"salt":"934ie6+h+sLq2/JAn3s0mg==","iv":"mE0rdhhaR2tH92os","ciphertext":"+eMsTOytO3wLO8w8Y6XCejCcNf3CjAwA2IjRd+awvrjUyORqaWWTqb/8sj+2ksn8mA7NI13O+YPd4O8AHh6mPASXGHpR2dq7NO5kMJ0cUkflqsLkOX3DotOeKVNt9UIYRpk8rmTXMXOhVAOXwKt6GA5FMxzPTnwfJyI0oIuNsFHquqp/xrR3aK9zYAyCFgHUchMW9al9MPM="};
+  const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    unlock.disabled = true;
+    status.textContent = '';
     try {
-      await navigator.clipboard.writeText(promptText.textContent);
-      status.textContent = 'Prompt copiato.';
+      const base = await crypto.subtle.importKey(
+        'raw', new TextEncoder().encode(password.value), 'PBKDF2', false, ['deriveKey']
+      );
+      const key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', hash: 'SHA-256', salt: decode(payload.salt), iterations: payload.iterations },
+        base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+      );
+      const bytes = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: decode(payload.iv) }, key, decode(payload.ciphertext)
+      );
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      title.textContent = data.title;
+      prompt.textContent = data.body;
+      password.value = '';
+      form.hidden = true;
+      detail.hidden = false;
+      title.focus();
     } catch {
-      status.textContent = 'Seleziona il testo e copialo dal browser.';
+      status.textContent = 'Password non valida.';
+      password.focus();
+      password.select();
+    } finally {
+      unlock.disabled = false;
     }
   });
-}
+
+  document.getElementById('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.textContent);
+      status.textContent = 'Prompt copiato.';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(prompt);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Testo selezionato. Usa la scorciatoia di copia.';
+    }
+  });
+
+  document.getElementById('lock').addEventListener('click', () => {
+    detail.hidden = true;
+    title.textContent = '';
+    prompt.textContent = '';
+    status.textContent = '';
+    form.hidden = false;
+    password.focus();
+  });
+})();
 </script>
+</body>
 </html>
