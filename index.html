@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prompt di prova · Work Prompt</title>
+<style>
+:root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
+main { max-width: 36rem; margin: 12vh auto 0; padding: 0 1rem; }
+pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+button { font: inherit; padding: .4rem .8rem; cursor: pointer; }
+</style>
+<main>
+  <h1>Prompt di prova</h1>
+  <pre><code id="prompt">Rispondi con la frase «Work Prompt funziona».
+</code></pre>
+  <button id="copy" hidden>Copia prompt</button>
+  <p id="status" role="status"></p>
+</main>
+<script>
+const promptText = document.querySelector('#prompt');
+const copy = document.querySelector('#copy');
+const status = document.querySelector('#status');
+if (navigator.clipboard) {
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(promptText.textContent);
+      status.textContent = 'Prompt copiato.';
+    } catch {
+      status.textContent = 'Seleziona il testo e copialo dal browser.';
+    }
+  });
+}
+</script>
+</html>
