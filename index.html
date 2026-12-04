@@ -4,33 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C/HIzfC4wdsSg/VRc3RqkaiMQC7CHTMF4/OWjKA+6oM='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<title>Work Prompt · Prova</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6DdhhwfuIp0yeQQZfsjJ7pSok4yawHr1RONneMBP/Hw='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Work Prompt</title>
 <style>
 :root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
-main { max-width: 36rem; margin: min(12vh, 6rem) auto 0; padding: 0 1.25rem; }
-h1 { margin-bottom: 1.25rem; }
+main { max-width: 64rem; margin: min(8vh, 4rem) auto 0; padding: 0 1.25rem; }
+h1, h2, h3 { line-height: 1.2; }
 label { display: block; font-weight: 600; margin-bottom: .4rem; }
-input, button { font: inherit; padding: .45rem .7rem; }
+input, button, select { font: inherit; padding: .4rem .65rem; }
 input { width: min(100%, 20rem); box-sizing: border-box; margin: 0 .35rem .5rem 0; }
 button { cursor: pointer; }
 button + button { margin-left: .4rem; }
+#archive:not([hidden]) { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.5fr); gap: 1.4rem; }
+nav, article { min-width: 0; }
+nav ul { list-style: none; padding: 0; margin: .55rem 0 1rem; }
+nav li + li { margin-top: .35rem; }
+nav button { text-align: left; overflow-wrap: anywhere; width: 100%; }
+nav button[aria-pressed="true"] { font-weight: 700; }
+nav h3 { font-size: .95rem; margin: 1rem 0 .35rem; }
 pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 38rem) { #archive:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
 <main>
   <h1>Work Prompt</h1>
   <form id="unlock-form">
-    <label for="password">Password della prova</label>
+    <label for="password">Password</label>
     <input id="password" type="password" autocomplete="off" required maxlength="256">
     <button id="unlock" type="submit">Sblocca</button>
   </form>
-  <section id="detail" hidden>
-    <h2 id="prompt-title" tabindex="-1"></h2>
-    <pre><code id="prompt"></code></pre>
-    <button id="copy" type="button">Copia prompt</button>
-    <button id="lock" type="button">Blocca</button>
+  <section id="archive" hidden>
+    <nav aria-label="Piani per progetto e data">
+      <label for="project">Progetto</label>
+      <select id="project"></select>
+      <div id="plan-list"></div>
+    </nav>
+    <article>
+      <h2 id="plan-title"></h2>
+      <pre><code id="plan-body"></code></pre>
+      <button id="copy" type="button">Copia piano</button>
+      <button id="lock" type="button">Blocca</button>
+    </article>
   </section>
   <p id="status" role="status"></p>
 </main>
@@ -38,12 +53,52 @@ pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-spa
   const form = document.getElementById('unlock-form');
   const password = document.getElementById('password');
   const unlock = document.getElementById('unlock');
-  const detail = document.getElementById('detail');
-  const title = document.getElementById('prompt-title');
-  const prompt = document.getElementById('prompt');
+  const archive = document.getElementById('archive');
+  const project = document.getElementById('project');
+  const list = document.getElementById('plan-list');
+  const title = document.getElementById('plan-title');
+  const body = document.getElementById('plan-body');
   const status = document.getElementById('status');
-  const payload = {"version":1,"iterations":100000,"salt":"934ie6+h+sLq2/JAn3s0mg==","iv":"mE0rdhhaR2tH92os","ciphertext":"+eMsTOytO3wLO8w8Y6XCejCcNf3CjAwA2IjRd+awvrjUyORqaWWTqb/8sj+2ksn8mA7NI13O+YPd4O8AHh6mPASXGHpR2dq7NO5kMJ0cUkflqsLkOX3DotOeKVNt9UIYRpk8rmTXMXOhVAOXwKt6GA5FMxzPTnwfJyI0oIuNsFHquqp/xrR3aK9zYAyCFgHUchMW9al9MPM="};
+  const payload = {"version":2,"iterations":100000,"salt":"O80X/kDIKAXyzoiuKK6dgg==","iv":"H4gK4Uo3SUcaUQTx","ciphertext":"Zj/drmLAlpShGJTELl3vCsC2eAlK3ei6HJUf2vJG8JApjlPF+nLTsPZOBW/8/mYrmY0OWNwpa+xtlxrwSf05OdDU07daoh1K/hex1fY3ndX+wkInVaug9+r5FrbuW1CQwp0c3IfrDVC+g6BHYD/u8Mda/JsqlIUfQP6ehlZQ9oEenLGUJf3wwc9xD0/ne/8/l0OeVCaX9gJ6DikUPFnv2t1cK1KfA9Tr5mA8whvCY+PgBx6MkIzHGRNPDp1L89IxMDO0brnR6V0XA49Cex2KEWuT4tfLi8FUowNQL4tNSXTyd7wOWdALWMj7VBfeCg5zVdcQnYoP3zRHjszh/gBOpp4JeAKiPcoI9Z/e7/Nlt8gdbDD8mA/kBhzDlhsuyiCpSMz43w3j2BUkrocUR/btIqfYFdGvSkq9kqQmiAfklecnxFACEIbUxJw3+BaGaOgY+JOLUKmHhBd8GQP9cUDN63DY3Jy7SYKc0h0HQO+s7Xctvmul/2r1xQ/290qDSi2T21FHQRlTO/UP3MP18YO0XD84NT3CFkOuhe9RldfpFqFc0Agaalx3VIVUTDYxZDGDkdYRU/X7+ABcRm/efMzg6n7YuoohDXgLvK9C/X1DY/1KzMdYWe/uk0qJHDJsfINWtVKozcCkEhn1CPFPmDSk8XMEMePTIVqxoXO9o7xRAyWlU9UK4iTNUSBX28aJYOwLT2Ldyx6LPvnkRtnHNP+17BjT0KJj6s8CDoYuSrOqDNDiw3lQBDZUa3ZMdbPgYSaZhxcm2BCi24AHJxLAOQrcSfGHJYKbMgqisgDaC7gnRwPPRVDXsBpfhPOxiGo6MeMcFr7dHSQ3rdB7wxuy1SU9b1+YyeaaWymtEJnVgamE9sg6l+p9o2Oc64sq+xmhGd8KWkZWwvJZbR2pPF7f4AJW6b8skth0YSx8sE9un+OxZV9YtpykkUJ1SOIQrWRIhRdMfQSNeOqvpYEWblsAfuvNmnfU64xtD6ymhGWdioST04+WN/xbv9K25Ziqf0xWji1HTkF666xuaXItu1owsOQOyaVSJSIrLuNqfYlMNmA/V82O4pLP128dl/cd/tfXkOST0+5foDX/Qxgc5C2ItNPq5ekxN7+F/n5WE0gtRpRu9fxrwJFsXgDz3CxevDwvwlv02wdCZdE="};
   const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+  const dateFormat = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeZone: 'UTC' });
+  let plans = [];
+
+  function showPlan(id) {
+    const plan = plans.find(entry => entry.id === id);
+    if (!plan) return;
+    title.textContent = plan.title;
+    body.textContent = plan.body;
+    for (const button of list.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', button.dataset.planId === id ? 'true' : 'false');
+    }
+    status.textContent = '';
+  }
+
+  function showProject() {
+    const matching = plans.filter(plan => plan.project === project.value);
+    list.replaceChildren();
+    let previousDay;
+    let items;
+    for (const plan of matching) {
+      if (plan.day !== previousDay) {
+        const date = document.createElement('h3');
+        date.textContent = dateFormat.format(new Date(plan.day + 'T00:00:00Z'));
+        items = document.createElement('ul');
+        list.append(date, items);
+        previousDay = plan.day;
+      }
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.planId = plan.id;
+      button.textContent = plan.title;
+      button.addEventListener('click', () => showPlan(plan.id));
+      item.append(button);
+      items.append(item);
+    }
+    if (matching.length) showPlan(matching[0].id);
+  }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -60,13 +115,14 @@ pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-spa
       const bytes = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: decode(payload.iv) }, key, decode(payload.ciphertext)
       );
-      const data = JSON.parse(new TextDecoder().decode(bytes));
-      title.textContent = data.title;
-      prompt.textContent = data.body;
+      plans = JSON.parse(new TextDecoder().decode(bytes));
+      const projects = [...new Set(plans.map(plan => plan.project))].sort((a, b) => a.localeCompare(b, 'it'));
+      project.replaceChildren(...projects.map(name => new Option(name, name)));
+      showProject();
       password.value = '';
       form.hidden = true;
-      detail.hidden = false;
-      title.focus();
+      archive.hidden = false;
+      project.focus();
     } catch {
       status.textContent = 'Password non valida.';
       password.focus();
@@ -76,13 +132,15 @@ pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-spa
     }
   });
 
+  project.addEventListener('change', showProject);
+
   document.getElementById('copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(prompt.textContent);
-      status.textContent = 'Prompt copiato.';
+      await navigator.clipboard.writeText(body.textContent);
+      status.textContent = 'Testo copiato.';
     } catch {
       const range = document.createRange();
-      range.selectNodeContents(prompt);
+      range.selectNodeContents(body);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
@@ -91,9 +149,12 @@ pre { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; white-spa
   });
 
   document.getElementById('lock').addEventListener('click', () => {
-    detail.hidden = true;
+    archive.hidden = true;
+    plans = [];
+    project.replaceChildren();
+    list.replaceChildren();
     title.textContent = '';
-    prompt.textContent = '';
+    body.textContent = '';
     status.textContent = '';
     form.hidden = false;
     password.focus();
